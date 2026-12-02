@@ -1,33 +1,29 @@
-# Week 2 Regression Test Report
-
 ## Regression Run
 
 - **Branch:** `sp-w2-005-regression-tests`
-- **Base commit:** `a1c50edd231db34ab99acb68aa53b076353b1e15b`
+- **HEAD commit:** `20d5668c507d7cb3a86b2a30b9e1f75d1da0fcdd`
 - **Python:** 3.12.10
-- **Date:** November 30, 2026
+- **Date:** December 2, 2026
+- **Working tree:** `test_app.py` has an uncommitted change.
 
 ## Test Command
 
 ```powershell
-python -m pytest test_app.py test_location_write.py test_location.py -v
+python -m pytest test_app.py test_location_write.py test_location_search.py test_location.py -v
 ```
 
 ## Results
 
-- **Total tests:** 40
-- **Passed:** 40
+- **Total tests:** 43
+- **Passed:** 43
 - **Failed:** 0
 - **Warnings:** 97
-- **Execution time:** Approximately 0.50 seconds
+- **Execution time:** Approximately 0.90 seconds
 
 ## Notes
 
-- Updated `test_location.py` to align regression coverage with the current location module.
-- Added tests for `find_nearest_volunteers_postgis`, covering successful results, empty results, and database connection cleanup on errors.
-- Retained and updated address lookup and distance calculation tests.
-- Removed obsolete tests for deprecated tiling and IP-based location functionality.
-- Added GET `/getVolunteerLocation` endpoint tests covering successful retrieval and error responses (200, 400, 404, and 500).
-- All 40 tests passed in the combined regression run.
-- 97 warnings were reported; no test failures occurred.
-- This regression run was performed on the working tree before the final commit.
+- Updated `test_location.py` according to the approved D3 proposal.
+- Added regression coverage for `find_nearest_volunteers_postgis()`.
+- Retained distance calculation and address lookup tests.
+- Combined test suite completed successfully.
+- The latest `test_app.py` change is not yet committed.
