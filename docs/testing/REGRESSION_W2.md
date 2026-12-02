@@ -1,7 +1,7 @@
 ## Regression Run
 
 - **Branch:** `sp-w2-005-regression-tests`
-- **HEAD commit:** `20d5668c507d7cb3a86b2a30b9e1f75d1da0fcdd`
+- **HEAD commit:** `af530add0039766ae7f89ad6150a0b3be57abe63`
 - **Python:** 3.12.10
 - **Date:** December 2, 2026
 - **Working tree:** `test_app.py` has an uncommitted change.
