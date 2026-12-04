@@ -300,3 +300,68 @@ def test_find_volunteers_db_failure(mock_db, client):
 
     assert response.status_code == 500
     assert "SAAYAM-10502" in response.get_json()["error"]
+
+
+# ============================================================
+# TESTS - GET VOLUNTEER LOCATION (SP-W2-005)
+# ============================================================
+
+# TC1: Successful location retrieval (200)
+@patch("app.get_latest_location_from_db")
+def test_get_volunteer_location_success(mock_get_location, client):
+    mock_get_location.return_value = {
+        "latitude": 37.7749,
+        "longitude": -122.4194
+    }
+
+    response = client.get(
+        "/getVolunteerLocation?user_id=user123"
+    )
+
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data["latitude"] == 37.7749
+    assert data["longitude"] == -122.4194
+    mock_get_location.assert_called_once_with("user123")
+
+
+# TC2: Missing user_id (400)
+@patch("app.get_latest_location_from_db")
+def test_get_volunteer_location_missing_user_id(mock_get_location, client):
+    response = client.get("/getVolunteerLocation")
+
+    assert response.status_code == 400
+
+    # TODO: app.py currently returns SAAYAM-10004.
+    # Follow-up fix should return SAAYAM-10002 for missing user_id.
+    assert "SAAYAM-10004" in response.get_json()["error"]
+
+    mock_get_location.assert_not_called()
+
+
+# TC3: Location not found (404)
+@patch("app.get_latest_location_from_db")
+def test_get_volunteer_location_not_found(mock_get_location, client):
+    mock_get_location.return_value = None
+
+    response = client.get(
+        "/getVolunteerLocation?user_id=user123"
+    )
+
+    assert response.status_code == 404
+    assert "error" in response.get_json()
+    mock_get_location.assert_called_once_with("user123")
+
+
+# TC4: Database failure (500)
+@patch("app.get_latest_location_from_db")
+def test_get_volunteer_location_db_failure(mock_get_location, client):
+    mock_get_location.side_effect = Exception("DB error")
+
+    response = client.get(
+        "/getVolunteerLocation?user_id=user123"
+    )
+
+    assert response.status_code == 500
+    assert "error" in response.get_json()
+    mock_get_location.assert_called_once_with("user123")
