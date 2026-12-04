@@ -108,4 +108,4 @@ def test_lambda_handler_strips_base_path(raw_path, expected_path):
         resp = lambda_function.lambda_handler(event, None)
     assert event["path"] == expected_path
     assert mock_wsgi.called
-    assert resp["headers"]["Access-Control-Allow-Origin"] == "*"
+    assert resp["statusCode"] == 200

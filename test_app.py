@@ -331,10 +331,7 @@ def test_get_volunteer_location_missing_user_id(mock_get_location, client):
     response = client.get("/getVolunteerLocation")
 
     assert response.status_code == 400
-
-    # TODO: app.py currently returns SAAYAM-10004.
-    # Follow-up fix should return SAAYAM-10002 for missing user_id.
-    assert "SAAYAM-10004" in response.get_json()["error"]
+    assert "SAAYAM-10002" in response.get_json()["error"]
 
     mock_get_location.assert_not_called()
 
