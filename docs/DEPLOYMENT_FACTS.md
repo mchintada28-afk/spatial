@@ -2,7 +2,7 @@
 
 **Task:** SP-W1-002 (P0)  
 **Owner:** Team Lead (@Tanmay-Godse) — covering Engineer 4 until assigned  
-**Last updated:** 2026-11-10  
+**Last updated:** 2026-12-04  
 **Tracking:** [#47](https://github.com/saayam-for-all/spatial/issues/47)
 
 Status labels used below:
@@ -55,6 +55,15 @@ Flask routes served when handler A is configured ([`app.py`](../app.py)):
 | Branch `lambda-ci-test-sudarshan` referenced Lambda **`saayam-geo-spatial-lambda`** (`us-east-1`), Python 3.9, handler **`find_nearest_volunteers.lambda_handler`** | **Verified** (Git history only) | Branch audit / [#47](https://github.com/saayam-for-all/spatial/issues/47) |
 | Whether that function still exists or still uses that handler | **Unknown** | Needs AWS |
 
+### AWS Lambda inventory (`us-east-1`, Verified 2026-12-04)
+
+| Function name | Runtime / Arch | Handler | Triggers | Last modified | Status |
+| --- | --- | --- | --- | --- | --- |
+| **`geoSpatialAPI`** | Python 3.13 / x86_64 | `lambda_function.lambda_handler` | 8 API Gateway triggers (`spatial-api` + stale) | ~8 months ago | **Active** (live `v1/spatial` target; `psycopg2` layer v2) |
+| `updatedgeospatialapi` | Python 3.14 / arm64 | `lambda_function.lambda_handler` | None | ~10 months ago | **Inactive / Stale** (candidate for deletion) |
+| `spatial-dev` | Python 3.11 / x86_64 | `handler.lambda_handler` (Zappa) | None | ~2 years ago | **Inactive / Stale** (candidate for deletion) |
+| `saayam-geo-spatial-lambda` | — | — | — | — | **Not found** in `us-east-1` |
+
 ### Follow-up once AWS is checked
 
 Per admin guidance on [#47](https://github.com/saayam-for-all/spatial/issues/47):
@@ -71,8 +80,8 @@ Per admin guidance on [#47](https://github.com/saayam-for-all/spatial/issues/47)
 | --- | --- | --- |
 | Clients call `v1/spatial/...` (webapp and mobileapp endpoint maps) | **Verified** | Client `endpoints.json` (see SP-W1-011) |
 | Cognito authentication and authorization are owned by the **frontend** team | **Decision** | [#47](https://github.com/saayam-for-all/spatial/issues/47) (2026-11-10) |
-| Whether the Spatial API Gateway stage still requires a Cognito authorizer on the Spatial side | **Unknown** | Confirm with frontend and API Gateway; feeds SP-W1-009 |
-| Authorizer type / name on `v1/spatial` today | **Unknown** | Needs AWS |
+| Whether the Spatial API Gateway stage still requires a Cognito authorizer on the Spatial side | **Verified** | `spatial-api` (`vzoydlfqvj`, stage `dev`) has `COGNITO_USER_POOLS` on `POST /updateVolunteerLocation` and `POST /findNearbyVolunteers`; `ANY /{proxy+}` has `NONE` |
+| Authorizer type / name on `v1/spatial` today | **Verified** | `COGNITO_USER_POOLS` on `POST /updateVolunteerLocation` and `POST /findNearbyVolunteers` (`vzoydlfqvj`, stage `dev`); `NONE` on `ANY /{proxy+}` |
 
 ---
 
@@ -83,8 +92,8 @@ Per admin guidance on [#47](https://github.com/saayam-for-all/spatial/issues/47)
 | Database configuration print statements removed from `test` / `dev` | **Verified** | [PR #43](https://github.com/saayam-for-all/spatial/pull/43) |
 | Rotate the database password because of those prints | **Not required** (database refreshed) | [#46](https://github.com/saayam-for-all/spatial/issues/46) (closed) |
 | Branch `AWSintegration` includes an SSM helper; example parameter path `/dev/saayam/db/Virginia/Spatial/user` | **Verified** (code on branch) | [`AWSintegration`](https://github.com/saayam-for-all/spatial/tree/AWSintegration) |
-| Whether SSM is live for the **currently deployed** Lambda | **Unknown** | Confirm after the live handler is identified (blocks SP-W1-013) |
-| Lambda IAM permissions for `ssm:GetParameter` / `kms:Decrypt` | **Unknown** | Needs AWS once the function name is known |
+| Whether SSM is live for the **currently deployed** Lambda | **Unknown** (blocked on IAM) | `TanmayG` lacks `ssm:DescribeParameters`; `geoSpatialAPI` does not use SSM yet |
+| Lambda IAM permissions for `ssm:GetParameter` / `kms:Decrypt` | **Verified (Missing)** | `geoSpatialAPI-role-2xvfn4j0` only has `AWSLambdaBasicExecutionRole` (CloudWatch Logs); needs `ssm:GetParameter` + `kms:Decrypt` for SP-W1-013 |
 
 ---
 
@@ -93,7 +102,7 @@ Per admin guidance on [#47](https://github.com/saayam-for-all/spatial/issues/47)
 | Fact | Status | Source |
 | --- | --- | --- |
 | CloudWatch access can be granted once an active Lambda is identified | **Decision** | [#47](https://github.com/saayam-for-all/spatial/issues/47) (2026-11-10) |
-| Team Lead will request access by naming specific function(s) after inventory | Pending | Blocked on AWS list |
+| Team Lead will request access by naming specific function(s) after inventory | **Ready** | Active function identified: **`geoSpatialAPI`** (`us-east-1`) |
 
 ---
 
@@ -101,14 +110,14 @@ Per admin guidance on [#47](https://github.com/saayam-for-all/spatial/issues/47)
 
 Use during the AWS review; mark items **Verified** when complete.
 
-- [ ] List all Lambdas whose name or tags suggest Spatial / geo / location
-- [ ] For each: **function name**, **runtime**, **handler**, **last modified**, **last invoke** (if available)
-- [ ] Match handler string to row A–D above (or “other”)
-- [ ] Confirm API Gateway routes for `v1/spatial` → which Lambda
+- [x] List all Lambdas whose name or tags suggest Spatial / geo / location
+- [x] For each: **function name**, **runtime**, **handler**, **last modified**, **last invoke** (if available)
+- [x] Match handler string to row A–D above (or “other”)
+- [x] Confirm API Gateway routes for `v1/spatial` → which Lambda (`geoSpatialAPI` via `spatial-api` `vzoydlfqvj`)
 - [ ] Confirm whether B–D are invoked by the frontend or are orphaned
-- [ ] For each **active** function: draft wiki page; request CloudWatch for the Team Lead
-- [ ] For each **inactive** function: propose deletion (admin approval)
-- [ ] Only then resume SP-W1-013 (SSM) against the live function
+- [ ] For each **active** function: draft wiki page; request CloudWatch for the Team Lead (`geoSpatialAPI`)
+- [ ] For each **inactive** function: propose deletion (admin approval: `spatial-dev`, `updatedgeospatialapi`)
+- [ ] Only then resume SP-W1-013 (SSM) against the live function (needs `ssm:GetParameter` + `kms:Decrypt` on `geoSpatialAPI-role-2xvfn4j0`)
 
 ---
 
