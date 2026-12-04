@@ -1,74 +1,72 @@
-import os
-import json
-from typing import Dict, Optional
-import boto3
+"""Load database credentials from AWS SSM Parameter Store.
 
+Nothing in this module may log or put into an exception message the raw
+parameter value or any field parsed from it.
+"""
+import json
+import os
+from typing import Dict, Optional
+
+import boto3
+from botocore.config import Config
+
+# Keys of the JSON object stored in the parameter -> psycopg2.connect() arguments
+_FIELD_MAP = {
+    "HOST": "host",
+    "PORT": "port",
+    "USERNAME": "user",
+    "PASSWORD": "password",
+    "DATABASE NAME": "dbname",
+    "SSL": "sslmode",
+}
+_REQUIRED = ("host", "dbname", "user", "password")
+
+# Fail fast if SSM is unreachable, instead of using boto3's 60 second defaults.
+_CLIENT_CONFIG = Config(connect_timeout=5, read_timeout=5, retries={"max_attempts": 2})
+
+# Successful lookups only; lives as long as the process (warm Lambda container).
 _CACHE: Dict[str, Dict[str, str]] = {}
 
 
-def _as_bool(value: Optional[str], default: bool = False) -> bool:
-    if value is None:
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "on"}
-
-
 def _parse_json_parameter_value(raw_value: str) -> Dict[str, str]:
-    parsed = json.loads(raw_value)
+    try:
+        parsed = json.loads(raw_value)
+    except ValueError:
+        # "from None": JSONDecodeError keeps the whole raw value on the exception.
+        raise ValueError("DB parameter value is not valid JSON") from None
     if not isinstance(parsed, dict):
-        raise ValueError("JSON parameter value must be an object")
+        raise ValueError("DB parameter value must be a JSON object")
 
-    # Strict read for the JSON shape currently used in Parameter Store.
-    resolved = {
-        "host": str(parsed.get("HOST")) if parsed.get("HOST") is not None else None,
-        "port": str(parsed.get("PORT")) if parsed.get("PORT") is not None else None,
-        "user": str(parsed.get("USERNAME")) if parsed.get("USERNAME") is not None else None,
-        "password": str(parsed.get("PASSWORD")) if parsed.get("PASSWORD") is not None else None,
-        "dbname": str(parsed.get("DATABASE NAME")) if parsed.get("DATABASE NAME") is not None else None,
-        "sslmode": str(parsed.get("SSL")) if parsed.get("SSL") is not None else None,
+    return {
+        target: str(parsed[source])
+        for source, target in _FIELD_MAP.items()
+        if parsed.get(source) is not None
     }
 
-    resolved = {k: v for k, v in resolved.items() if v is not None}
-    return resolved
 
+def load_db_config(name: str, region: Optional[str] = None) -> Dict[str, str]:
+    """
+    Return psycopg2 connection arguments from the SecureString parameter `name`.
 
-def get_db_config_from_parameter_name(name: str, region: Optional[str] = None) -> Dict[str, str]:
-    cache_key = f"{region or ''}:name:{name}"
+    `region` defaults to the AWS_REGION environment variable.
+
+    Raises:
+        botocore exceptions: the parameter could not be read (e.g. IAM denied).
+        ValueError: the value is not a JSON object.
+        RuntimeError: a required field is missing or empty.
+    """
+    region = region or os.environ.get("AWS_REGION")
+    cache_key = f"{region or ''}:{name}"
     if cache_key in _CACHE:
         return dict(_CACHE[cache_key])
 
-    client = boto3.client("ssm", region_name=region)
+    client = boto3.client("ssm", region_name=region, config=_CLIENT_CONFIG)
     response = client.get_parameter(Name=name, WithDecryption=True)
-    value = response["Parameter"]["Value"]
+    db_config = _parse_json_parameter_value(response["Parameter"]["Value"])
 
-    resolved = _parse_json_parameter_value(value)
-    _CACHE[cache_key] = dict(resolved)
-    return resolved
+    missing = [field for field in _REQUIRED if not db_config.get(field)]
+    if missing:
+        raise RuntimeError(f"Missing required DB config values: {', '.join(missing)}")
 
-
-def load_db_config() -> Dict[str, str]:
-    """
-    Load DB config from AWS Parameter Store only.
-
-    Environment variables:
-    - PARAM_STORE_PARAM_NAME=/dev/saayam/db/Virginia/Spatial/user (optional, default used if missing)
-    - AWS_REGION=us-east-1 (optional)
-    - PARAM_STORE_STRICT=true|false (default true)
-    """
-    param_name = os.environ.get("PARAM_STORE_PARAM_NAME", "/dev/saayam/db/Virginia/Spatial/user")
-    region = os.environ.get("AWS_REGION")
-    strict = _as_bool(os.environ.get("PARAM_STORE_STRICT"), default=True)
-
-    try:
-        config = get_db_config_from_parameter_name(name=param_name, region=region)
-    except Exception:
-        if strict:
-            raise
-        return {}
-
-    required = ["host", "dbname", "user", "password"]
-    missing = [field for field in required if not config.get(field)]
-    if strict and missing:
-        missing_str = ", ".join(missing)
-        raise RuntimeError(f"Missing required DB config values: {missing_str}")
-
-    return config
+    _CACHE[cache_key] = db_config
+    return dict(db_config)
