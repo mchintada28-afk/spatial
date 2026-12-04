@@ -7,9 +7,18 @@ SENTINEL = "sentinel-xyz"
 
 def test_importing_app_does_not_print_db_password(monkeypatch, capsys):
     monkeypatch.setenv("DB_PASSWORD", SENTINEL)
-    for name in ("config", "location", "app"):
-        sys.modules.pop(name, None)
-    importlib.import_module("app")
+    names = ("config", "location", "app")
+    saved = {name: sys.modules.get(name) for name in names}
+    try:
+        for name in names:
+            sys.modules.pop(name, None)
+        importlib.import_module("app")
+    finally:
+        for name, mod in saved.items():
+            if mod is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = mod
 
     captured = capsys.readouterr()
     assert SENTINEL not in captured.out
@@ -18,12 +27,21 @@ def test_importing_app_does_not_print_db_password(monkeypatch, capsys):
 
 def test_get_db_connection_does_not_print_db_config(monkeypatch, capsys):
     monkeypatch.setenv("DB_PASSWORD", SENTINEL)
-    for name in ("config", "location"):
-        sys.modules.pop(name, None)
-    import location
+    names = ("config", "location")
+    saved = {name: sys.modules.get(name) for name in names}
+    try:
+        for name in names:
+            sys.modules.pop(name, None)
+        import location
 
-    with patch("location.psycopg2.connect") as mock_connect:
-        location.get_db_connection()
+        with patch("location.psycopg2.connect") as mock_connect:
+            location.get_db_connection()
+    finally:
+        for name, mod in saved.items():
+            if mod is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = mod
 
     mock_connect.assert_called_once()
     captured = capsys.readouterr()
