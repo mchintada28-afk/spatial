@@ -8,7 +8,7 @@ import requests
 from config import db_config,NOMINATIM_USER_AGENT
 from urllib.parse import quote 
 from util import calculate_distance
-from sql_query import INSERT_VOLUNTEER_LOCATION, get_geography_point
+from sql_query import build_insert_volunteer_location_sql, get_geography_point
 
 # def get_db_connection():
 #     """
@@ -22,38 +22,48 @@ def get_db_connection():
 def process_location_data(user_id, lat, lon, timestamp):
     """
     Process and store user location data in the database.
-    
+
     Args:
         user_id: Unique identifier for the user (string)
         lat: Latitude coordinate (float)
         lon: Longitude coordinate (float)
         timestamp: Time of location update
-        
+
     Returns:
         dict: Contains processed location data
+
+    Raises:
+        ValueError: DB_SCHEMA is not a single safe PostgreSQL identifier.
+            Raised before a connection is opened.
+        Exception: re-raised if the database write fails, after rollback.
     """
     connection = None
     cursor = None
     try:
-        connection = psycopg2.connect(**db_config)
+        # Schema is validated here, before a connection is opened.
+        insert_sql = build_insert_volunteer_location_sql(config.SCHEMA)
+        connection = get_db_connection()
         cursor = connection.cursor()
 
         # Generate geospatial location string using helper
         curr_location = get_geography_point(lat, lon)
 
-        # Execute insert query from sql_file.py
-        cursor.execute(INSERT_VOLUNTEER_LOCATION, (user_id, curr_location))
+        # user_id and curr_location are bound parameters, not SQL text.
+        cursor.execute(insert_sql, (user_id, curr_location))
         connection.commit()
-        print("Location update successful")
 
     except Exception as e:
-        print(" Error while updating location:", e)
+        if connection:
+            connection.rollback()
+        print(f"Error while updating location: {type(e).__name__}: {e}")
+        raise
 
     finally:
         if cursor:
             cursor.close()
         if connection:
             connection.close()
+
     return {
         "latitude": lat,
         "longitude": lon
